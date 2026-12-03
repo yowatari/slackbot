@@ -27,7 +27,7 @@
         "wrangler": "^4.86.0"
     },
     "engines": {
-        "node": ">=18.3"
+        "node": ">=22"
     },
     "jest": {
         "preset": "ts-jest",

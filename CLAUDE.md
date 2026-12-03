@@ -25,7 +25,7 @@ Cloudflare Workers 上で動く Slack Bot (`jpi`)。`slack-cloudflare-workers` �
 | Lint (Prettier) | `npm run lint:prettier` |
 | 自動整形 | `npm run fix:prettier` |
 
-Makefile の `make deploy / dev / tail / test / lint / fix` でも同等のことができる。Node は `>=18.3` (`.node-version` は `v20.5.0`)。
+Makefile の `make deploy / dev / tail / test / lint / fix` でも同等のことができる。Node は `>=22` (`.node-version` は `22`。wrangler 4 が Node 20.3 以上を要求し、Workers Builds も `.node-version` を見てビルドする)。
 
 ローカル実行には `.dev.vars.example` を `.dev.vars` にコピーして、Slack / Google のシークレットを埋める必要がある。Workers AI は binding 経由なので API key 不要。
 
