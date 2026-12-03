@@ -151,12 +151,12 @@ describe('CHAT_APOLOGY', () => {
 
 describe('parsePickCommand', () => {
   it('splits space-separated candidates after 選んで', () => {
-    expect(parsePickCommand('選んで たいせい らぴお まつもと とやま みっか')).toEqual([
-      'たいせい',
-      'らぴお',
-      'まつもと',
-      'とやま',
-      'みっか',
+    expect(parsePickCommand('選んで たろう はなこ じろう さぶろう しろう')).toEqual([
+      'たろう',
+      'はなこ',
+      'じろう',
+      'さぶろう',
+      'しろう',
     ])
   })
 

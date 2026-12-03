@@ -50,14 +50,14 @@ describe('pick_one tool', () => {
 
   it('splits a space-separated string when there is no comma', async () => {
     const results = new Set<string>()
-    for (let i = 0; i < 50; i++) results.add(await callFn({ items: 'らぴお とやま みっか' }))
-    expect([...results].every((r) => ['らぴお', 'とやま', 'みっか'].includes(r))).toBe(true)
+    for (let i = 0; i < 50; i++) results.add(await callFn({ items: 'はなこ さぶろう しろう' }))
+    expect([...results].every((r) => ['はなこ', 'さぶろう', 'しろう'].includes(r))).toBe(true)
   })
 
   it('splits comma-joined strings packed into a single array element', async () => {
     const results = new Set<string>()
-    for (let i = 0; i < 50; i++) results.add(await callFn({ items: ['らぴお,とやま,みっか'] }))
-    expect([...results].every((r) => ['らぴお', 'とやま', 'みっか'].includes(r))).toBe(true)
+    for (let i = 0; i < 50; i++) results.add(await callFn({ items: ['はなこ,さぶろう,しろう'] }))
+    expect([...results].every((r) => ['はなこ', 'さぶろう', 'しろう'].includes(r))).toBe(true)
   })
 
   it('returns the no-candidates fallback when items is missing', async () => {
