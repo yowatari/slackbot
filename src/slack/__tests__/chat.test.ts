@@ -160,7 +160,15 @@ describe('parsePickCommand', () => {
     ])
   })
 
-  it('accepts comma-separated candidates and keeps spaces inside them', () => {
+  it('accepts a phrase before 選んで', () => {
+    expect(parsePickCommand('この中からどれか選んで りんご みかん')).toEqual(['りんご', 'みかん'])
+  })
+
+  it('accepts full-width spaces, commas and line breaks as separators', () => {
+    expect(parsePickCommand('選んで\u3000a、b,c\nd')).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('keeps spaces inside candidates when they are comma-separated', () => {
     expect(parsePickCommand('選んで カレー ライス, ラーメン、うどん')).toEqual(['カレー ライス', 'ラーメン', 'うどん'])
   })
 
@@ -168,13 +176,17 @@ describe('parsePickCommand', () => {
     expect(parsePickCommand('えらんで: a b')).toEqual(['a', 'b'])
   })
 
-  it('returns null when there is nothing after 選んで', () => {
+  it('returns null when fewer than two candidates follow 選んで', () => {
     expect(parsePickCommand('選んで')).toBeNull()
-    expect(parsePickCommand('選んで   ')).toBeNull()
+    expect(parsePickCommand('どれか選んで')).toBeNull()
+    expect(parsePickCommand('選んで りんご')).toBeNull()
   })
 
-  it('returns null for free-form requests that should go to the AI', () => {
+  it('returns null when candidates are written before 選んで', () => {
     expect(parsePickCommand('カレーかラーメンか選んで')).toBeNull()
+  })
+
+  it('returns null for prompts without 選んで', () => {
     expect(parsePickCommand('猫の画像探して')).toBeNull()
   })
 })

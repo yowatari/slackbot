@@ -9,10 +9,10 @@ export function chooseRandom(items: string[]): string {
   return items[Math.floor(Math.random() * items.length)]
 }
 
-// カンマ (半角 , / 全角 、) があればそれで区切り、無ければ空白で区切る。
+// カンマ (半角 , / 全角 、) があればカンマと改行で区切り、無ければ空白で区切る。
 // 「カレー ライス,ラーメン」のように空白を含む候補はカンマ区切りなら保てる。
 export function splitItems(raw: string): string[] {
-  const separator = /[,、]/.test(raw) ? /[,、]/ : /\s+/
+  const separator = /[,、]/.test(raw) ? /[,、\n]/ : /\s+/
   return raw
     .split(separator)
     .map((s) => s.trim())
