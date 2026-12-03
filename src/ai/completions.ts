@@ -1,4 +1,5 @@
 import { Ai } from '@cloudflare/workers-types'
+import { consoleLogger as logger } from '../lib/logger'
 import { Tool } from './tools'
 
 const MODEL = '@cf/qwen/qwen3.8-27b'
@@ -7,7 +8,7 @@ const SYSTEM_PROMPT = [
   '',
   '利用可能なツールがあれば必ず積極的に使ってください。とくに以下を厳守してください:',
   '- ユーザーが「画像」「絵」「写真」を求めたら、必ず search_image ツールを呼ぶこと。架空の結果 (例: 「画像見つかりました」だけ返す) は絶対にしてはいけません。',
-  '- ユーザーが選択肢の中から 1 つ選ぶよう求めたら、必ず pick_one ツールを呼ぶこと。ただし「シャッフル」「順番を決めて」「並び替え」のような複数件の順序付け依頼にはこの tool は使えないので、tool を呼ばずに自然文で応答すること。',
+  '- ユーザーが選択肢の中から 1 つ選ぶよう求めたら、必ず pick_one ツールを呼ぶこと。候補が空白区切りで並んでいてもそのまま items に渡せばよく、候補の数を数えたり説明したりして終わってはいけない。ただし「シャッフル」「順番を決めて」「並び替え」のような複数件の順序付け依頼にはこの tool は使えないので、tool を呼ばずに自然文で応答すること。',
   '- tool を呼ぶときは必ず構造化された tool_call として呼び、JSON をメッセージ本文に書かないこと。',
 ].join('\n')
 const MAX_TOKENS = 512
@@ -56,7 +57,9 @@ export class LlamaChat {
       type: 'function' as const,
       function: { name: t.name, description: t.description, parameters: t.parameters },
     }))
-    const raw = await this.run(messages, { tools: wrappedTools })
+    // tool_choice を明示しないと、tool を使うべき依頼にも文章だけで
+    // 答えることがあった (例: 「候補は5つあるように見えます。」)。
+    const raw = await this.run(messages, { tools: wrappedTools, tool_choice: 'auto' })
     const result = normalizeResult(raw)
     let toolCalls = parseToolCalls(result.tool_calls)
     if (toolCalls.length === 0) {
@@ -65,6 +68,14 @@ export class LlamaChat {
       // out so the tool actually fires instead of leaking raw JSON to Slack.
       toolCalls = parseToolCallsFromResponseText(result.response)
     }
+    // モデルが tool を呼ばなかったのか、呼んだが形式を読めなかったのかを
+    // `npm run tail` で切り分けられるよう、モデルの生の出力を残す。
+    logger.info('ai: chatWithTools result', {
+      finish_reason: finishReason(raw),
+      raw_tool_calls: safeStringify(result.tool_calls, 500),
+      response: safeStringify(result.response, 300),
+      parsed_tool_calls: toolCalls.map((c) => ({ name: c.name, arguments: c.arguments })),
+    })
     if (toolCalls.length === 0) return extractText(result)
 
     // A tool was invoked — return the tool's own output verbatim and skip the
@@ -107,11 +118,18 @@ function extractText(raw: unknown): string {
   throw new Error(`Unexpected Workers AI response shape: ${safeStringify(raw)}`)
 }
 
-function safeStringify(value: unknown): string {
+function finishReason(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return undefined
+  const choices = (raw as { choices?: unknown }).choices
+  if (!Array.isArray(choices) || choices.length === 0) return undefined
+  return (choices[0] as { finish_reason?: unknown })?.finish_reason
+}
+
+function safeStringify(value: unknown, limit = 200): string {
   try {
-    return JSON.stringify(value).slice(0, 200)
+    return String(JSON.stringify(value)).slice(0, limit)
   } catch {
-    return String(value).slice(0, 200)
+    return String(value).slice(0, limit)
   }
 }
 

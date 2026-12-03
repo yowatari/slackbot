@@ -1,4 +1,4 @@
-import { chooseRandom, TOOLS } from '../tools'
+import { chooseRandom, splitItems, TOOLS } from '../tools'
 
 describe('chooseRandom', () => {
   it('returns the only item when the list has length 1', () => {
@@ -12,6 +12,20 @@ describe('chooseRandom', () => {
 
   it('returns a fallback message for an empty list', () => {
     expect(chooseRandom([])).toMatch(/候補/)
+  })
+})
+
+describe('splitItems', () => {
+  it('prefers commas so candidates may contain spaces', () => {
+    expect(splitItems('カレー ライス, ラーメン')).toEqual(['カレー ライス', 'ラーメン'])
+  })
+
+  it('falls back to whitespace (including full-width space) when there is no comma', () => {
+    expect(splitItems('a  b\u3000c')).toEqual(['a', 'b', 'c'])
+  })
+
+  it('returns an empty list for blank input', () => {
+    expect(splitItems('   ')).toEqual([])
   })
 })
 
@@ -34,6 +48,18 @@ describe('pick_one tool', () => {
     expect(['x', 'y']).toContain(result)
   })
 
+  it('splits a space-separated string when there is no comma', async () => {
+    const results = new Set<string>()
+    for (let i = 0; i < 50; i++) results.add(await callFn({ items: 'はなこ さぶろう しろう' }))
+    expect([...results].every((r) => ['はなこ', 'さぶろう', 'しろう'].includes(r))).toBe(true)
+  })
+
+  it('splits comma-joined strings packed into a single array element', async () => {
+    const results = new Set<string>()
+    for (let i = 0; i < 50; i++) results.add(await callFn({ items: ['はなこ,さぶろう,しろう'] }))
+    expect([...results].every((r) => ['はなこ', 'さぶろう', 'しろう'].includes(r))).toBe(true)
+  })
+
   it('returns the no-candidates fallback when items is missing', async () => {
     const result = await callFn({})
     expect(result).toMatch(/候補/)
@@ -41,6 +67,11 @@ describe('pick_one tool', () => {
 })
 
 describe('TOOLS', () => {
+  it('tells the model space-separated candidates can be passed as-is', () => {
+    const t = TOOLS.find((tool) => tool.name === 'pick_one')!
+    expect(t.description).toMatch(/空白/)
+  })
+
   it('exposes pick_one with a flat string parameter (Workers AI flat schema)', () => {
     const t = TOOLS.find((tool) => tool.name === 'pick_one')
     expect(t).toBeDefined()
