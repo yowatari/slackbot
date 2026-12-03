@@ -1,7 +1,7 @@
 import { GenericMessageEvent, SlackApp, SlackAppContext, SlackOAuthApp } from 'slack-cloudflare-workers'
 import { JSXSlack } from 'jsx-slack'
 import { ChatMessage, LlamaChat } from '../ai/completions'
-import { chooseRandom, splitItems, Tool, TOOLS } from '../ai/tools'
+import { Tool, TOOLS } from '../ai/tools'
 import { buildJpiImageUrl, JpiConfig } from '../jpi/url_builder'
 import { consoleLogger as logger } from '../lib/logger'
 import { jpiBlocks } from './views/jpi'
@@ -9,8 +9,6 @@ import { DirectMention, formatError, NoBotMessage, safeMessage } from './util'
 
 const prefixPattern = /^!chat\s(.*)/
 const mentionPrefix = /^<@[^>]+>\s*/
-
-const pickPattern = /(?:選んで|えらんで)[\s:：]+([\s\S]+)$/
 
 export const CHAT_APOLOGY = '_応答に失敗しました。しばらくしてからもう一度試してください。_'
 
@@ -22,18 +20,6 @@ export function parseSlackMessageUrl(url: string): { channel: string; ts: string
   const index = digits.length - 6
   const ts = `${digits.slice(0, index)}.${digits.slice(index)}`
   return { channel, ts }
-}
-
-// 「選んで A B C」のように候補が 2 つ以上並んだ依頼なら候補の配列を、そうでなければ null を返す。
-// 形が決まっているので AI を通さず抽選する (モデル任せだと tool を呼ばずに文章で返されることがある)。
-// 「この中からどれか選んで A B」のような前置きは許し、「カレーかラーメンか選んで」のように
-// 候補が「選んで」より前にある依頼や、候補が 1 つ以下の依頼は AI に回す。
-// 判定は yowatari/slackbot#64 (tomeito) の parsePickRequest を元にしている。
-export function parsePickCommand(prompt: string): string[] | null {
-  const body = prompt.trim().match(pickPattern)?.[1]
-  if (!body) return null
-  const items = splitItems(body)
-  return items.length >= 2 ? items : null
 }
 
 type SlackReply = {
@@ -196,17 +182,6 @@ export function chat(app: SlackApp<any> | SlackOAuthApp<any>, client: LlamaChat,
           : undefined
       const explicitPrompt = prefixPrompt ?? mentionPrompt
       const inThread = Boolean(payload.thread_ts)
-      const threadTs = payload.thread_ts ?? payload.ts
-      // bot がこのスレッドに初めて投稿する時だけ channel にも broadcast する。
-      // スレッドが既に立っている (継続) ときは中だけで完結させてノイズを抑える。
-      const broadcast = !inThread
-
-      // 候補が並んだ定型の抽選依頼は、スレッド履歴の取得もモデルの tool 呼び出しもせずその場で引く
-      const pickItems = explicitPrompt ? parsePickCommand(explicitPrompt) : null
-      if (pickItems) {
-        await context.say({ text: chooseRandom(pickItems), thread_ts: threadTs, reply_broadcast: broadcast })
-        return
-      }
 
       // 明示的な入口が無いなら、スレッド内かつ非コマンドの平文しか受けない
       if (!explicitPrompt) {
@@ -221,7 +196,10 @@ export function chat(app: SlackApp<any> | SlackOAuthApp<any>, client: LlamaChat,
       if (!explicitPrompt && !replies?.some((r) => r.user === botUserId)) return
 
       const prompt = explicitPrompt ?? text.trim()
-
+      const threadTs = payload.thread_ts ?? payload.ts
+      // bot がこのスレッドに初めて投稿する時だけ channel にも broadcast する。
+      // スレッドが既に立っている (継続) ときは中だけで完結させてノイズを抑える。
+      const broadcast = !inThread
       const initialMessages: ChatMessage[] =
         replies && botUserId
           ? buildChatMessages(replies, botUserId, prompt, payload.ts)
