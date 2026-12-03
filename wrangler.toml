@@ -16,3 +16,9 @@ binding = "AI"
 
 [vars]
 JPI_IMAGE_ENDPOINT = "https://slackbot.yowatari.workers.dev/jpi/img"
+
+# console.log / warn / error を Workers Logs に保存する (ダッシュボードで検索できる)。
+# ダッシュボードだけで有効にすると deploy で上書きされうるので、ここで持つ。
+[observability.logs]
+enabled = true
+invocation_logs = true
