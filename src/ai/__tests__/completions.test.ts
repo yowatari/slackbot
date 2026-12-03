@@ -58,6 +58,14 @@ describe('LlamaChat', () => {
     }
   })
 
+  it('sends tools with tool_choice auto from chatWithTools', async () => {
+    const ai = fakeAi(async () => ({ response: 'ok' }))
+    const client = new LlamaChat(ai)
+    await client.chatWithTools([{ role: 'user', content: 'hi' }], [])
+    const [, body] = ai.run.mock.calls[0]
+    expect(body.tool_choice).toBe('auto')
+  })
+
   it('system prompt does not carry the /no_think soft switch', async () => {
     const ai = fakeAi(async () => ({ response: 'ok' }))
     const client = new LlamaChat(ai)

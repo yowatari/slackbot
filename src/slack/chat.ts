@@ -1,7 +1,7 @@
 import { GenericMessageEvent, SlackApp, SlackAppContext, SlackOAuthApp } from 'slack-cloudflare-workers'
 import { JSXSlack } from 'jsx-slack'
 import { ChatMessage, LlamaChat } from '../ai/completions'
-import { Tool, TOOLS } from '../ai/tools'
+import { chooseRandom, splitItems, Tool, TOOLS } from '../ai/tools'
 import { buildJpiImageUrl, JpiConfig } from '../jpi/url_builder'
 import { consoleLogger as logger } from '../lib/logger'
 import { jpiBlocks } from './views/jpi'
@@ -9,6 +9,8 @@ import { DirectMention, formatError, NoBotMessage, safeMessage } from './util'
 
 const prefixPattern = /^!chat\s(.*)/
 const mentionPrefix = /^<@[^>]+>\s*/
+
+const pickPattern = /^(?:選んで|えらんで)[\s:：]+([\s\S]+)$/
 
 export const CHAT_APOLOGY = '_応答に失敗しました。しばらくしてからもう一度試してください。_'
 
@@ -20,6 +22,15 @@ export function parseSlackMessageUrl(url: string): { channel: string; ts: string
   const index = digits.length - 6
   const ts = `${digits.slice(0, index)}.${digits.slice(index)}`
   return { channel, ts }
+}
+
+// 「選んで A B C」は形が決まっているので AI を通さず抽選する。
+// モデル任せだと tool を呼ばずに文章で返されることがあるため。
+export function parsePickCommand(prompt: string): string[] | null {
+  const body = prompt.trim().match(pickPattern)?.[1]
+  if (!body) return null
+  const items = splitItems(body)
+  return items.length > 0 ? items : null
 }
 
 type SlackReply = {
@@ -200,6 +211,17 @@ export function chat(app: SlackApp<any> | SlackOAuthApp<any>, client: LlamaChat,
       // bot がこのスレッドに初めて投稿する時だけ channel にも broadcast する。
       // スレッドが既に立っている (継続) ときは中だけで完結させてノイズを抑える。
       const broadcast = !inThread
+
+      const pickItems = parsePickCommand(prompt)
+      if (pickItems) {
+        await context.say({
+          text: chooseRandom(pickItems),
+          thread_ts: threadTs,
+          reply_broadcast: broadcast,
+        })
+        return
+      }
+
       const initialMessages: ChatMessage[] =
         replies && botUserId
           ? buildChatMessages(replies, botUserId, prompt, payload.ts)

@@ -1,4 +1,4 @@
-import { buildChatMessages, CHAT_APOLOGY, parseSlackMessageUrl } from '../chat'
+import { buildChatMessages, CHAT_APOLOGY, parsePickCommand, parseSlackMessageUrl } from '../chat'
 
 const BOT_ID = 'UBOT'
 
@@ -146,5 +146,35 @@ describe('CHAT_APOLOGY', () => {
   it('is a single-line apology that mentions the failure', () => {
     expect(CHAT_APOLOGY).toMatch(/応答に失敗/)
     expect(CHAT_APOLOGY.split('\n').length).toBe(1)
+  })
+})
+
+describe('parsePickCommand', () => {
+  it('splits space-separated candidates after 選んで', () => {
+    expect(parsePickCommand('選んで たいせい らぴお まつもと とやま みっか')).toEqual([
+      'たいせい',
+      'らぴお',
+      'まつもと',
+      'とやま',
+      'みっか',
+    ])
+  })
+
+  it('accepts comma-separated candidates and keeps spaces inside them', () => {
+    expect(parsePickCommand('選んで カレー ライス, ラーメン、うどん')).toEqual(['カレー ライス', 'ラーメン', 'うどん'])
+  })
+
+  it('accepts hiragana えらんで and a colon after it', () => {
+    expect(parsePickCommand('えらんで: a b')).toEqual(['a', 'b'])
+  })
+
+  it('returns null when there is nothing after 選んで', () => {
+    expect(parsePickCommand('選んで')).toBeNull()
+    expect(parsePickCommand('選んで   ')).toBeNull()
+  })
+
+  it('returns null for free-form requests that should go to the AI', () => {
+    expect(parsePickCommand('カレーかラーメンか選んで')).toBeNull()
+    expect(parsePickCommand('猫の画像探して')).toBeNull()
   })
 })

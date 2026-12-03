@@ -58,7 +58,7 @@ export function feature(app: SlackApp<any> | SlackOAuthApp<any>) {
 
 ### Chat handler & tools (`src/slack/chat.ts` + `src/ai/`)
 
-chat handler は `app.message(/.*/, ...)` で全 message を受けて、内部で 3 つの入口を判定する: (1) `!chat <prompt>` prefix、(2) `@jpi <prompt>` mention、(3) bot が既に発言済みのスレッド内の平文継続。発火したら `LlamaChat.chatWithTools` を呼んで AI に応答させる。
+chat handler は `app.message(/.*/, ...)` で全 message を受けて、内部で 3 つの入口を判定する: (1) `!chat <prompt>` prefix、(2) `@jpi <prompt>` mention、(3) bot が既に発言済みのスレッド内の平文継続。発火したら、prompt が `選んで A B C` 形式 (`parsePickCommand`) なら AI を通さず直接抽選して返し、それ以外は `LlamaChat.chatWithTools` を呼んで AI に応答させる。`chatWithTools` はモデルの生の tool_calls / finish_reason を `logger.info` に出すので、tool が呼ばれない問題は `npm run tail` で切り分ける。
 
 tool calling は **自前ループ** で実装。`@cloudflare/ai-utils` の `runWithTools` は Llama 4 Scout の wrap 形式 tool_calls (`{ id, type, function: { name, arguments } }`) を読めないため。送信時は wrap 形式、受信時は wrap/flat 両対応で parse。tool が呼ばれた turn は AI の最終 commentary を skip して tool 戻り値をそのまま reply にする (空文字なら投稿スキップ = 副作用済みの tool の場合)。
 
@@ -68,7 +68,7 @@ tool calling は **自前ループ** で実装。`@cloudflare/ai-utils` の `run
 - `thread_ts` は常に `payload.thread_ts ?? payload.ts` (元メッセージ自体をスレッド親にする)
 
 tool 一覧:
-- `choose_random` (`src/ai/tools.ts`): カンマ区切り string を split してランダム 1 件返す。副作用なし、戻り値が AI 応答になる
+- `pick_one` (`src/ai/tools.ts`): `items` (string / 配列) を `splitItems` でカンマ、無ければ空白で分けてランダム 1 件返す。副作用なし、戻り値が AI 応答になる
 - `search_image` (chat.ts 内 `buildSearchImageTool`): `buildJpiImageUrl` 経由で画像 URL を作って blocks 投稿。副作用、戻り値は空文字
 - `delete_message` (chat.ts 内 `buildDeleteMessageTool`): `parseSlackMessageUrl` で URL → `{channel, ts}` を取って `context.client.chat.delete` を呼ぶ。副作用、戻り値は空文字
 
